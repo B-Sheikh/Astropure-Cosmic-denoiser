@@ -2,6 +2,14 @@
 
 **Physics-informed astrophotography calibration and cleanup for telescope, DSLR, and smartphone images.** AstroPure combines traditional image calibration with focused, self-supervised models. It makes the cleanup steps visible so users can compare the input, output, and removed residual.
 
+## Download Android App (Open Source APK)
+
+Anyone can download and install the offline Android app directly from this repository (MIT Licensed):
+
+- **Latest Android APK (`AstroPureAndroid`)**: [Download `releases/AstroPure-AI.apk`](https://github.com/B-Sheikh/Astrapure-Cosmic-denoiser/raw/main/releases/AstroPure-AI.apk) ([view file](releases/AstroPure-AI.apk))
+- **Android Source Code**: See the [`android-app` branch](https://github.com/B-Sheikh/Astrapure-Cosmic-denoiser/tree/android-app) (`AstroPureAndroid/`).
+- **How to install**: Download `AstroPure-AI.apk` on your Android phone, tap the file, and allow **Install unknown apps** if prompted.
+
 ## Why AstroPure stands out
 
 - **Works with and without calibration frames.** Apply dark, bias, and flat frames when available, or use blind self-calibration for consumer-camera photos.
