@@ -10,6 +10,16 @@ android_app/.gradle/
 android_app/.kotlin/
 android_app/**/build/
 android_app/local.properties
+AstroPureAndroid/.gradle/
+AstroPureAndroid/.kotlin/
+AstroPureAndroid/**/build/
+AstroPureAndroid/local.properties
+AstroPureAndroid/.idea/caches/
+AstroPureAndroid/.idea/workspace.xml
+
+# Local build/export archives and temp PPT build files
+.ppt-build/
+*.zip
 
 # Local browser review captures
 .playwright-cli/
