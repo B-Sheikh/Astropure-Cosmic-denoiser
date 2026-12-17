@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060c">
+<link rel="icon" href="data:,">
+<title>AstroPure AI</title>
+<meta name="claude:search" content="AstroPure AI is a mobile astrophotography app that cleans night-sky photos and telescope FITS frames on the device. Import or stack frames, pick a preset, enhance, then compare before and after with a slider, 4x loupe, removed-noise and sky-glow views, read a visual report and save PNG or 16-bit TIFF. Dark premium phone-app look with a bottom tab bar, like a pro camera or photo-editing app.">
+<style>
+@font-face{font-family:Sora;font-weight:400;font-display:swap;src:url(fonts/sora-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Sora;font-weight:600;font-display:swap;src:url(fonts/sora-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Sora;font-weight:700;font-display:swap;src:url(fonts/sora-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#04060c;--s1:#0b111d;--s2:#111a2b;--s3:#18243a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#eef2fa;--mute:#8e9bb5;--dim:#5d6a84;--acc:#62e6cc;--acc2:#3fb8ff;--gold:#ffd27a;--pink:#ff5c8a;--r:22px;--nav:72px;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;margin:0;letter-spacing:-.02em;line-height:1.1}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:fixed;inset:0;max-width:480px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);overflow:clip}
+@media(min-width:520px){body{background:#020308}#app{border-inline:1px solid var(--line)}}
+#sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<style>
+.top{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 12px) 18px 10px}
+.logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#173049,#0a1322);border:1px solid var(--line2)}
+.top h1{font-size:19px;font-weight:600}
+.top h1 small{display:block;font:500 11px Inter;color:var(--mute);letter-spacing:0}
+.pill{margin-left:auto;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:12px;color:var(--mute);white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.pill.ok i{background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.iconbtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.iconbtn:active{transform:scale(.94)}
+</style>
+<header class="top">
+  <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l1.9 7.6L21.5 12l-7.6 1.9L12 21.5l-1.9-7.6L2.5 12l7.6-1.9z" fill="#eef2fa"/><circle cx="18.5" cy="5.5" r="1.3" fill="#62e6cc"/></svg></div>
+  <h1>AstroPure<small>Night-sky studio</small></h1>
+  <div class="pill" id="engine"><i></i><span>Starting engine</span></div>
+  <button class="iconbtn" id="openAdjust" aria-label="Processing settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+</header>
+
+<style>
+main{position:relative;z-index:2;flex:1;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:clip;padding:4px 18px calc(var(--nav) + var(--sb) + 28px);opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .25s,transform .25s,visibility 0s .25s;overscroll-behavior:contain;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+.sec{margin-top:24px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.sec-h h2{font-size:17px;font-weight:600}
+.sec-h span{font-size:12px;color:var(--mute)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:var(--r)}
+</style>
+<main>
+
+<!-- ================= STUDIO ================= -->
+<style>
+.hero{position:relative;border-radius:28px;overflow:hidden;background:#000;border:1px solid var(--line2);aspect-ratio:4/5;box-shadow:0 30px 60px -30px rgba(98,230,204,.25)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .shade{position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,rgba(4,6,12,.92));pointer-events:none}
+.hero .meta{position:absolute;left:16px;right:16px;bottom:14px;display:flex;align-items:flex-end;gap:10px}
+.hero .meta b{font:600 16px Sora;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .meta span{font-size:12px;color:var(--mute)}
+.badge{position:absolute;top:14px;left:14px;padding:6px 11px;border-radius:99px;background:rgba(4,6,12,.6);backdrop-filter:blur(10px);font:600 12px Inter;border:1px solid var(--line2)}
+.badge.after{color:var(--acc)}
+.hold{position:absolute;top:14px;right:14px;padding:6px 11px;border-radius:99px;background:rgba(4,6,12,.6);backdrop-filter:blur(10px);font-size:12px;color:var(--mute);border:1px solid var(--line)}
+.gain{margin-left:auto;flex:none;text-align:right}
+.gain b{font:700 22px Sora;color:var(--acc)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);padding:30px}
+.cta{position:relative;width:100%;height:60px;margin-top:16px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:10px;font:600 17px Sora;color:#032a22;background:linear-gradient(100deg,#62e6cc,#4fd0f0);box-shadow:0 14px 30px -12px rgba(98,230,204,.7);transition:transform .15s,opacity .2s}
+.cta:active{transform:scale(.98)}
+.cta:disabled{opacity:.45}
+.cta svg{stroke:#032a22}
+.imports{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.imp{position:relative;display:flex;flex-direction:column;gap:10px;padding:16px;min-height:112px;border-radius:20px;text-align:left}
+.imp .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(98,230,204,.12);color:var(--acc)}
+.imp.f .ic{background:rgba(63,184,255,.12);color:var(--acc2)}
+.imp b{font:600 15px Sora;display:block}
+.imp span{font-size:12px;color:var(--mute);line-height:1.35}
+.imp:active{transform:scale(.98)}
+.imp input{position:absolute;width:1px;height:1px;opacity:0}
+.frames{display:flex;gap:8px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+.frames:empty{display:none}
+.fr{flex:none;display:flex;align-items:center;gap:6px;padding:2px 2px 2px 14px;border-radius:99px;background:var(--s2);border:1px solid var(--line);font-size:12px;max-width:220px}
+.fr em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr button{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.06);flex:none}
+.fr button svg{width:14px;height:14px}
+.stacknote{font-size:12px;color:var(--acc);margin-top:8px}
+.samples{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.smp{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:1/1.05;text-align:left;border:1px solid var(--line)}
+.smp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.smp::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(4,6,12,.95))}
+.smp div{position:absolute;z-index:1;left:12px;right:12px;bottom:10px}
+.smp b{font:600 14px Sora;display:block}
+.smp span{font-size:11px;color:var(--mute)}
+.smp.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.presets{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px}
+.pre{flex:none;padding:10px 16px;min-height:44px;border-radius:14px;background:var(--s1);border:1px solid var(--line);font-size:13px;font-weight:500;color:var(--mute)}
+.pre.on{background:rgba(98,230,204,.12);border-color:rgba(98,230,204,.5);color:var(--ink)}
+.tune{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px 16px;border-radius:18px;text-align:left}
+.tune b{display:block;font-weight:600;font-size:14px}
+.tune span{font-size:12px;color:var(--mute)}
+.tune .chev{margin-left:auto;color:var(--dim)}
+</style>
+<section class="screen on" id="s-studio" aria-label="Studio">
+  <div class="hero" id="hero">
+    <canvas id="heroCv"></canvas>
+    <div class="empty" id="heroEmpty">Loading the sample sky…</div>
+    <span class="badge" id="heroBadge" hidden>Original</span>
+    <span class="hold" id="heroHold" hidden>Hold to see original</span>
+    <div class="shade"></div>
+    <div class="meta"><div><b id="heroName">Phone night sky</b><span id="heroDims">Sample frame</span></div><div class="gain" id="heroGain" hidden><b></b><span class="mute" style="display:block;font-size:11px">sky SNR</span></div></div>
+  </div>
+  <button class="cta" id="run" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span id="runTxt">Preparing…</span></button>
+
+  <div class="sec">
+    <div class="sec-h"><h2>Import</h2><span>Pick several to stack</span></div>
+    <div class="imports">
+      <label class="imp card"><input id="inPhotos" type="file" accept="image/*" multiple><div class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg></div><div><b>Photos</b><span>Gallery or camera roll</span></div></label>
+      <label class="imp card f"><input id="inFiles" type="file" accept=".fits,.fit,.fts,.tif,.tiff,.png,.jpg,.jpeg,.webp,*/*" multiple><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z"/></svg></div><div><b>Files</b><span>FITS, TIFF and raw frames</span></div></label>
+    </div>
+    <div class="frames" id="frames"></div>
+    <div class="stacknote" id="stackNote" hidden></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h2>Samples</h2><span>Tap to try</span></div>
+    <div class="samples">
+      <button class="smp on" data-src="samples/phone_night_sample.jpg" data-target="M27" data-name="Phone night sky" data-preset="phone"><img src="samples/phone_night_sample.jpg" alt=""><div><b>Phone night sky</b><span>Blind calibration</span></div></button>
+      <button class="smp" data-src="samples/m82_trail_sample.png" data-target="M82" data-name="M82 with satellite" data-preset="deep"><img src="samples/m82_trail_sample.png" alt=""><div><b>Satellite trail</b><span>M82 · trail repair</span></div></button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><h2>Style</h2><span id="presetDesc">Balanced cleanup</span></div>
+    <div class="presets" id="presets" role="radiogroup" aria-label="Processing style"></div>
+    <button class="tune card" id="openAdjust2"><svg class="i" viewBox="0 0 24 24" style="color:var(--acc)"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><div><b>Fine-tune</b><span id="tuneSum">Noise 0.85 · sky glow · trails · detail</span></div><svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+</section>
+
+<!-- ================= COMPARE ================= -->
+<style>
+.seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--s1);border:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.seg button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:12px;font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap}
+.seg button[aria-checked=true],.seg button[aria-selected=true]{background:var(--s3);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.08) inset}
+.viewer{position:relative;margin-top:14px;border-radius:24px;overflow:hidden;background:#000;border:1px solid var(--line2);touch-action:none}
+.viewer canvas{display:block;width:100%;height:auto}
+#vAfter{position:absolute;inset:0;width:100%;height:100%}
+#vHandle{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;pointer-events:none;box-shadow:0 0 12px rgba(0,0,0,.6)}
+#vHandle i{position:absolute;top:50%;left:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#vHandle svg{stroke:#04060c;width:20px;height:20px}
+.vt{position:absolute;top:12px;padding:5px 10px;border-radius:99px;background:rgba(4,6,12,.65);backdrop-filter:blur(8px);font-size:11px;font-weight:600;pointer-events:none}
+.vt.l{left:12px}.vt.r{right:12px;color:var(--acc)}
+.pairv{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#000}
+.pairv figure{margin:0;position:relative}
+.pairv canvas{width:100%;display:block;image-rendering:pixelated}
+.pairv figcaption{position:absolute;left:8px;top:8px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;background:rgba(4,6,12,.65)}
+.box{position:absolute;border:2px solid var(--acc);border-radius:6px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.caption{font-size:13px;color:var(--mute);margin:12px 4px 0}
+.emptyc{margin-top:14px;padding:40px 24px;text-align:center;border-radius:24px}
+.emptyc h3{font-size:18px;margin:12px 0 6px}
+.emptyc p{color:var(--mute);margin:0 0 18px;font-size:14px}
+.ghost{min-height:46px;padding:0 20px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.04);font-weight:600}
+.legend{display:flex;gap:14px;margin:10px 4px 0;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+</style>
+<section class="screen" id="s-compare" aria-label="Compare">
+  <div class="seg" role="radiogroup" id="modes" aria-label="View mode">
+    <button role="radio" aria-checked="true" data-m="slide">Slider</button>
+    <button role="radio" aria-checked="false" data-m="side">Side by side</button>
+    <button role="radio" aria-checked="false" data-m="loupe">Loupe 4×</button>
+    <button role="radio" aria-checked="false" data-m="resid">Changes</button>
+    <button role="radio" aria-checked="false" data-m="glow">Sky glow</button>
+  </div>
+  <div id="cmpBody"></div>
+  <p class="caption" id="cmpCap"></p>
+  <div class="legend" id="cmpLegend"></div>
+</section>
+
+<!-- ================= REPORT ================= -->
+<style>
+.big{padding:20px;border-radius:26px;position:relative;overflow:hidden}
+.big::before{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(98,230,204,.25),transparent 70%)}
+.big small{font-size:12px;color:var(--mute);text-transform:none}
+.snr{display:flex;align-items:baseline;gap:10px;margin:6px 0 14px}
+.snr b{font:700 44px Sora;letter-spacing:-.03em}
+.snr s{text-decoration:none;font:600 22px Sora;color:var(--dim)}
+.snr em{font-style:normal;font-size:13px;font-weight:600;padding:4px 9px;border-radius:99px;background:rgba(98,230,204,.14);color:var(--acc)}
+.snr em.neg{background:rgba(255,92,138,.14);color:var(--pink)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:52px 1fr 36px;align-items:center;gap:10px;font-size:12px;color:var(--mute)}
+.bar div{height:8px;border-radius:8px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:8px;background:var(--dim)}
+.bar.a i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar b{color:var(--ink);text-align:right;font-weight:600}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{padding:14px 16px;border-radius:20px}
+.tile b{display:block;font:700 24px Sora;margin:6px 0 2px}
+.tile span{font-size:12px;color:var(--mute)}
+.tile .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.06)}
+.tile .ic svg{width:18px;height:18px}
+.bortle{padding:16px;border-radius:20px;margin-top:10px}
+.scale{position:relative;height:12px;border-radius:12px;margin:14px 0 8px;background:linear-gradient(90deg,#0b1d3a,#1b4b7a,#5d6f3a,#b8892c,#e06a2c,#f2c46b)}
+.scale i{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#fff;border:4px solid #04060c;box-shadow:0 0 0 2px #fff;transition:left .6s}
+.scale-l{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+.det{margin-top:10px;border-radius:20px;padding:4px 16px}
+.det div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.det div:last-child{border:0}
+.det dt{color:var(--mute);flex:none;max-width:46%}
+.det dd{margin:0;text-align:right}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.act{min-height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;background:var(--s2);border:1px solid var(--line2)}
+.act.p{background:linear-gradient(100deg,#62e6cc,#4fd0f0);color:#032a22;border:0}
+.act.p svg{stroke:#032a22}
+.act.w{grid-column:1/-1}
+.act:active{transform:scale(.98)}
+.act:disabled{opacity:.4}
+.savemsg{font-size:12px;color:var(--mute);margin:10px 4px 0;min-height:18px}
+</style>
+<section class="screen" id="s-report" aria-label="Report">
+  <div id="repEmpty"></div>
+  <div id="rep" hidden>
+    <div class="big card">
+      <small>Sky signal-to-noise</small>
+      <div class="snr"><s id="snrB"></s><svg class="i" viewBox="0 0 24 24" style="color:var(--dim)"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b id="snrA"></b><em id="snrG"></em></div>
+      <div class="bars"><div class="bar"><span>Before</span><div><i id="barB"></i></div><b id="barBv"></b></div><div class="bar a"><span>After</span><div><i id="barA"></i></div><b id="barAv"></b></div></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="bortle card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font:600 15px Sora">Sky-glow estimate</b><span id="bortleTxt" class="mute" style="font-size:12px;text-align:right"></span></div>
+      <div class="scale"><i id="bortleDot"></i></div>
+      <div class="scale-l"><span>Dark site</span><span>Suburban</span><span>City</span></div>
+    </div>
+    <dl class="det card" id="details"></dl>
+    <div class="acts">
+      <button class="act p" id="savePng"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save PNG</button>
+      <button class="act" id="saveTif"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>16-bit TIFF</button>
+      <a class="act w" id="repSky" href="#" style="text-decoration:none;color:inherit"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Find it on the sky map</a>
+    </div>
+    <p class="savemsg" id="saveMsg"></p>
+  </div>
+</section>
+
+<!-- ================= EXPLORE ================= -->
+<style>
+.field{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.inp{min-height:50px;font-size:16px;color:var(--ink);background:var(--s1);border:1px solid var(--line2);border-radius:14px;padding:0 14px;width:100%}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:12px;background:var(--s1);border:1px solid var(--line);font-size:13px;color:var(--mute)}
+.chip[aria-checked=true]{border-color:rgba(98,230,204,.6);color:var(--ink);background:rgba(98,230,204,.1)}
+.skycard{padding:18px;border-radius:24px;display:grid;gap:14px}
+.gal{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px 6px;scrollbar-width:none}
+.gal figure{flex:0 0 86%;scroll-snap-align:center;margin:0}
+.gal img{width:100%;border-radius:18px;display:block;background:#fff}
+.gal figcaption{font-size:12px;color:var(--mute);margin-top:8px}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.dots i{width:6px;height:6px;border-radius:6px;background:var(--dim);transition:width .25s,background .25s}
+.dots i.on{width:18px;background:var(--acc)}
+.step{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border:0}
+.step i{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font:600 14px Sora;font-style:normal;background:rgba(98,230,204,.1);color:var(--acc)}
+.step b{display:block;font-size:14px;font-weight:600;margin-bottom:2px}
+.step span{font-size:13px;color:var(--mute)}
+.ver{padding:4px 16px;border-radius:20px}
+.ver div{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.ver div:last-child{border:0}
+.ver b{display:block;font-weight:600;margin-bottom:2px}
+.ver span{color:var(--mute)}
+.privacy{display:flex;gap:12px;align-items:center;padding:16px;border-radius:20px;margin-top:24px;font-size:13px;color:var(--mute)}
+.privacy svg{color:var(--acc)}
+</style>
+<section class="screen" id="s-explore" aria-label="Explore">
+  <div class="sec" style="margin-top:4px">
+    <div class="sec-h"><h2>Sky map</h2><span id="skySrc">Opens Aladin Lite</span></div>
+    <div class="skycard card">
+      <label class="field">Object or coordinates<input class="inp" id="skyTarget" type="text" value="M27" placeholder="M31, NGC 7000 or 353.46 30.66" autocomplete="off"></label>
+      <div class="field">Survey<div class="chips" role="radiogroup" id="surveys"></div></div>
+      <div class="field">Field of view<div class="chips" role="radiogroup" id="fovs"></div></div>
+      <a class="cta" id="skyGo" href="#" style="margin:0;text-decoration:none"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Open sky map</a>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="sec-h"><h2>Real telescope results</h2><span>Swipe</span></div>
+    <div class="gal" id="gal">
+      <figure><img loading="lazy" src="samples/showcase_m33_fits.jpg" alt="M33 before, after and residual"><figcaption>M33 · FITS with dark, flat and bias masters</figcaption></figure>
+      <figure><img loading="lazy" src="samples/showcase_lagoon_fits.jpg" alt="Lagoon Nebula before, after and residual"><figcaption>Lagoon Nebula · FITS calibration</figcaption></figure>
+      <figure><img loading="lazy" src="samples/showcase_phone_night.jpg" alt="Phone night photo before, after and residual"><figcaption>Phone photo · blind calibration</figcaption></figure>
+      <figure><img loading="lazy" src="samples/showcase_satellite_trail.jpg" alt="M82 trail before, after and residual"><figcaption>M82 · satellite trail repaired</figcaption></figure>
+    </div>
+    <div class="dots" id="galDots"><i class="on"></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="sec">
+    <div class="sec-h"><h2>How it works</h2></div>
+    <div class="card" style="padding:4px 16px;border-radius:20px" id="steps"></div>
+  </div>
+  <div class="sec">
+    <div class="sec-h"><h2>Verification</h2><span>Project test suite</span></div>
+    <div class="ver card">
+      <div><b>Blank synthetic sky</b><span>0 stars invented · noise −36.1%</span></div>
+      <div><b>Synthetic trail on M82</b><span>1 trail found · PSNR 34.5 → 40.8 dB</span></div>
+      <div><b>M33 frame vs 40-frame stack</b><span>PSNR 18.08 → 18.36 dB · star flux ratio 1.07</span></div>
+    </div>
+  </div>
+  <div class="privacy card"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span>Everything is processed on this device with OpenCV and ONNX Runtime. Your frames never leave it.</span></div>
+</section>
+</main>
+
+<!-- ================= TAB BAR ================= -->
+<style>
+nav.tabs{position:absolute;z-index:5;left:12px;right:12px;bottom:calc(var(--sb) + 10px);height:var(--nav);display:grid;grid-template-columns:repeat(4,1fr);padding:6px;border-radius:26px;background:rgba(13,19,32,.82);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--line2);box-shadow:0 20px 40px -10px rgba(0,0,0,.7)}
+nav.tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:20px;font-size:11px;font-weight:500;color:var(--dim);transition:color .2s,background .2s}
+nav.tabs button[aria-selected=true]{color:var(--ink);background:rgba(255,255,255,.07)}
+nav.tabs button[aria-selected=true] svg{color:var(--acc)}
+nav.tabs .dot{position:absolute;top:8px;right:calc(50% - 18px);width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+</style>
+<nav class="tabs" role="tablist" id="tabs">
+  <button role="tab" aria-selected="true" data-t="studio"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/></svg>Studio</button>
+  <button role="tab" aria-selected="false" data-t="compare"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 3v18"/></svg>Compare<span class="dot" hidden></span></button>
+  <button role="tab" aria-selected="false" data-t="report"><svg class="i" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Report<span class="dot" hidden></span></button>
+  <button role="tab" aria-selected="false" data-t="explore"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Explore</button>
+</nav>
+
+<!-- ================= ADJUST SHEET ================= -->
+<style>
+.scrim{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.scrim.on{opacity:1;visibility:visible;transition:opacity .25s}
+.sheet{position:absolute;z-index:9;left:0;right:0;bottom:0;max-height:88%;display:flex;flex-direction:column;background:#0c1220;border-top:1px solid var(--line2);border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 -20px 50px rgba(0,0,0,.6)}
+.sheet.on{transform:none}
+.grab{padding:10px 0 4px;display:grid;place-items:center;touch-action:none}
+.grab i{width:42px;height:5px;border-radius:5px;background:var(--line2)}
+.sh-h{display:flex;align-items:center;justify-content:space-between;padding:4px 20px 10px}
+.sh-h h2{font-size:20px}
+.sh-b{overflow-y:auto;padding:0 20px calc(var(--sb) + 24px);overscroll-behavior:contain}
+.grp{padding:16px 0;border-bottom:1px solid var(--line)}
+.grp:last-child{border:0}
+.grp>b{display:block;font-weight:600;margin-bottom:10px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline}
+.lbl output{font:600 18px Sora;color:var(--acc)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:none;margin:6px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--acc) var(--p,85%),rgba(255,255,255,.1) var(--p,85%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:rgba(255,255,255,.1)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--acc)}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+.sw{display:flex;align-items:center;gap:14px;min-height:56px;cursor:pointer}
+.sw div{flex:1}
+.sw b{display:block;font-weight:500;font-size:15px}
+.sw span{font-size:12px;color:var(--mute)}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{flex:none;width:52px;height:32px;border-radius:32px;background:rgba(255,255,255,.12);position:relative;transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+.mast{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
+.mast:last-of-type{border:0}
+.mast div{flex:1;min-width:0}
+.mast b{display:block;font-weight:500}
+.mast span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mast label,.mast button{min-height:38px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;background:var(--s2);border:1px solid var(--line2);font-size:13px;font-weight:600;cursor:pointer}
+.mast input{position:absolute;width:1px;height:1px;opacity:0}
+.note{font-size:12px;color:var(--dim);margin:8px 0 0}
+.done{width:100%;margin-top:18px}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="grab" id="grab"><i></i></div>
+  <div class="sh-h"><h2 id="shTitle">Fine-tune</h2><button class="iconbtn" id="closeSheet" aria-label="Close settings"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-b">
+    <div class="grp">
+      <div class="lbl"><b style="margin:0">Noise reduction</b><output id="denoiseOut">0.85</output></div>
+      <input id="denoise" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Noise reduction strength">
+      <div class="ticks"><span>Off</span><span>Gentle</span><span>Strong</span></div>
+      <p class="note">Star cores are protected at every strength.</p>
+    </div>
+    <div class="grp">
+      <label class="sw"><div><b>Reduce sky glow</b><span>Model and subtract light pollution</span></div><input id="optBg" type="checkbox" checked><i></i></label>
+      <label class="sw"><div><b>Remove light trails</b><span>Satellites, planes and meteors</span></div><input id="optTrails" type="checkbox" checked><i></i></label>
+      <label class="sw"><div><b>Reveal faint detail</b><span>Auto-stretch linear FITS and TIFF data</span></div><input id="optStretch" type="checkbox" checked><i></i></label>
+    </div>
+    <div class="grp"><b>Camera</b><div class="chips" role="radiogroup" id="cams"></div></div>
+    <div class="grp"><b>Working size</b><div class="chips" role="radiogroup" id="sizes"></div><p class="note">Larger is sharper but slower. Raw Bayer FITS always runs at full size.</p></div>
+    <div class="grp"><b>Calibration masters</b>
+      <div id="masters"></div>
+      <p class="note">Applied to raw Bayer FITS frames of the same size; anything else is reported as skipped.</p>
+    </div>
+    <button class="cta done" id="sheetDone">Done</button>
+  </div>
+</div>
+
+<!-- ================= PROCESSING ================= -->
+<style>
+.proc{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:30px;background:rgba(4,6,12,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;text-align:center}
+.proc.on{opacity:1;visibility:visible;transition:opacity .3s}
+.ring{position:relative;width:190px;height:190px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .bgc{stroke:rgba(255,255,255,.07)}
+.ring .fg{stroke:url(#rg);stroke-linecap:round;transition:stroke-dashoffset .4s}
+.ring div{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
+.ring b{font:700 40px Sora}
+.ring span{font-size:12px;color:var(--mute)}
+.ring::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px dashed rgba(98,230,204,.25);animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc h3{font-size:19px}
+.proc p{margin:-12px 0 0;color:var(--mute);font-size:14px;min-height:21px}
+.stages{display:flex;gap:6px}
+.stages i{width:28px;height:4px;border-radius:4px;background:rgba(255,255,255,.1);transition:background .3s}
+.stages i.on{background:var(--acc)}
+</style>
+<div class="proc" id="proc" role="status" aria-live="polite">
+  <div class="ring"><svg viewBox="0 0 100 100"><defs><linearGradient id="rg"><stop offset="0" stop-color="#62e6cc"/><stop offset="1" stop-color="#3fb8ff"/></linearGradient></defs><circle class="bgc" cx="50" cy="50" r="44"/><circle class="fg" id="ringFg" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg><div><b id="pct">0%</b><span id="elapsed">0 s</span></div></div>
+  <h3 id="stage">Starting</h3>
+  <p id="stageSub">Everything runs on this phone</p>
+  <div class="stages" id="stages"><i></i><i></i><i></i><i></i><i></i></div>
+  <button class="ghost" id="cancel">Cancel</button>
+</div>
+
+<style>
+.toast{position:absolute;z-index:20;left:20px;right:20px;margin:0 auto;width:fit-content;bottom:calc(var(--nav) + var(--sb) + 26px);transform:translateY(20px);padding:12px 18px;border-radius:16px;background:#e9eef8;color:#04060c;font-size:14px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.on{opacity:1;transform:none}
+.toast.err{background:#ff8aa8}
+</style>
+<div class="toast" id="toast" role="alert"></div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+/* ---------- starfield backdrop (drawn once) ---------- */
+(() => { const c = $('sky'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d;
+  const g = c.getContext('2d'); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const grd = g.createRadialGradient(c.width * .8, -c.height * .05, 0, c.width * .8, 0, c.height * .7); grd.addColorStop(0, 'rgba(40,90,140,.35)'); grd.addColorStop(1, 'rgba(4,6,12,0)'); g.fillStyle = grd; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 160; i++) { const a = rnd() * .7 + .1; g.fillStyle = `rgba(220,230,255,${a * (rnd() < .5 ? .4 : 1)})`; g.beginPath(); g.arc(rnd() * c.width, rnd() * c.height, (rnd() * 1.1 + .25) * d, 0, 7); g.fill(); } })();
+
+/* ---------- state + settings ---------- */
+const PRESETS = {
+  balanced: { name: 'Balanced', desc: 'Balanced cleanup', denoise: 0.85, bg: true, trails: true, stretch: true },
+  phone: { name: 'Phone shot', desc: 'Stronger noise cleanup for phone sensors', denoise: 0.95, bg: true, trails: true, stretch: true },
+  deep: { name: 'Deep sky', desc: 'Keep faint nebula texture', denoise: 0.7, bg: true, trails: true, stretch: true },
+  gentle: { name: 'Gentle', desc: 'Light touch, most natural grain', denoise: 0.45, bg: true, trails: false, stretch: true },
+  max: { name: 'Max clean', desc: 'Strongest smoothing', denoise: 1, bg: true, trails: true, stretch: true },
+};
+const CAMS = [['auto', 'Auto'], ['phone_photo', 'Phone'], ['dslr_rgb', 'DSLR'], ['astro_fits', 'Astro cam']];
+const SIZES = [['1536', '1536 px'], ['2048', '2048 px'], ['3072', '3072 px']];
+const SURVEYS = [['CDS/P/DSS2/color', 'DSS2 optical'], ['CDS/P/PanSTARRS/DR1/color-z-zg-g', 'Pan-STARRS'], ['CDS/P/allWISE/color', 'Infrared'], ['CDS/P/GALEXGR6_7/color', 'Ultraviolet']];
+const FOVS = [['0.5', '0.5°'], ['1.8', '1.8°'], ['5', '5°'], ['20', '20°']];
+const S = { files: [], masters: {}, res: null, cv: null, tab: 'studio', mode: 'slide', loupe: [0.5, 0.5], name: 'Phone night sky', target: 'M27', ready: false, busy: false,
+  set: { preset: 'balanced', denoise: 0.85, bg: true, trails: true, stretch: true, camera: 'auto', maxDim: '2048', survey: SURVEYS[0][0], fov: '1.8' } };
+try { const saved = JSON.parse(localStorage.getItem('astropure.settings') || 'null'); if (saved) Object.assign(S.set, saved); } catch (e) {}
+const persist = () => { try { localStorage.setItem('astropure.settings', JSON.stringify(S.set)); } catch (e) {} };
+
+function chips(el, items, key, onPick) {
+  el.innerHTML = items.map(([v, t]) => `<button class="chip" role="radio" aria-checked="${S.set[key] === v}" data-v="${esc(v)}">${esc(t)}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; S.set[key] = b.dataset.v; el.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b)); persist(); buzz(8); onPick && onPick(); };
+}
+function syncControls() {
+  $('denoise').value = S.set.denoise; $('denoiseOut').textContent = (+S.set.denoise).toFixed(2); $('denoise').style.setProperty('--p', S.set.denoise * 100 + '%');
+  $('optBg').checked = S.set.bg; $('optTrails').checked = S.set.trails; $('optStretch').checked = S.set.stretch;
+  const on = [S.set.bg && 'sky glow', S.set.trails && 'trails', S.set.stretch && 'detail'].filter(Boolean);
+  $('tuneSum').textContent = `Noise ${(+S.set.denoise).toFixed(2)}${on.length ? ' · ' + on.join(' · ') : ''} · ${S.set.maxDim} px`;
+  $('presets').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.p === S.set.preset));
+  $('presets').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === S.set.preset));
+  $('presetDesc').textContent = S.set.preset === 'custom' ? 'Custom settings' : PRESETS[S.set.preset].desc;
+}
+$('presets').innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button class="pre" role="radio" data-p="${k}">${p.name}</button>`).join('');
+function applyPreset(k) { const p = PRESETS[k]; Object.assign(S.set, { preset: k, denoise: p.denoise, bg: p.bg, trails: p.trails, stretch: p.stretch }); persist(); syncControls(); }
+$('presets').onclick = e => { const b = e.target.closest('button'); if (b) { applyPreset(b.dataset.p); buzz(8); } };
+$('denoise').addEventListener('input', e => { S.set.denoise = +e.target.value; S.set.preset = 'custom'; persist(); syncControls(); });
+for (const [id, k] of [['optBg', 'bg'], ['optTrails', 'trails'], ['optStretch', 'stretch']]) $(id).addEventListener('change', e => { S.set[k] = e.target.checked; S.set.preset = 'custom'; persist(); syncControls(); buzz(8); });
+chips($('cams'), CAMS, 'camera'); chips($('sizes'), SIZES, 'maxDim', syncControls);
+chips($('surveys'), SURVEYS, 'survey', updateSky); chips($('fovs'), FOVS, 'fov', updateSky);
+syncControls();
+
+/* ---------- masters ---------- */
+function renderMasters() {
+  $('masters').innerHTML = [['dark', 'Dark frame', 'Thermal noise and amp glow'], ['flat', 'Flat frame', 'Dust and vignetting'], ['bias', 'Bias frame', 'Read-out offset']].map(([k, t, d]) =>
+    `<div class="mast"><div><b>${t}</b><span>${S.masters[k] ? esc(S.masters[k].name) : d}</span></div>${S.masters[k] ? `<button data-clear="${k}">Remove</button>` : `<label>Add<input type="file" data-m="${k}" accept=".fits,.fit,.fts,*/*"></label>`}</div>`).join('');
+}
+$('masters').addEventListener('change', async e => { const k = e.target.dataset.m, f = e.target.files[0]; if (!k || !f) return; S.masters[k] = { name: f.name, buf: await f.arrayBuffer() }; renderMasters(); toast(`${k[0].toUpperCase() + k.slice(1)} frame added`); });
+$('masters').addEventListener('click', e => { const k = e.target.dataset.clear; if (k) { delete S.masters[k]; renderMasters(); } });
+renderMasters();
+
+/* ---------- navigation ---------- */
+function go(t) {
+  S.tab = t; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + t));
+  document.querySelectorAll('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.t === t); if (b.dataset.t === t) b.querySelector('.dot')?.setAttribute('hidden', ''); });
+  if (t === 'compare') renderCompare();
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { go(b.dataset.t); buzz(6); } };
+const sheet = $('sheet'), scrim = $('scrim');
+const openSheet = () => { sheet.classList.add('on'); scrim.classList.add('on'); buzz(8); };
+const closeSheet = () => { sheet.classList.remove('on'); scrim.classList.remove('on'); sheet.style.transform = ''; };
+$('openAdjust').onclick = openSheet; $('openAdjust2').onclick = openSheet; $('closeSheet').onclick = closeSheet; $('sheetDone').onclick = closeSheet; scrim.onclick = closeSheet;
+{ let y0 = null; const g = $('grab');
+  g.addEventListener('pointerdown', e => { y0 = e.clientY; g.setPointerCapture(e.pointerId); sheet.style.transition = 'none'; });
+  g.addEventListener('pointermove', e => { if (y0 != null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+  g.addEventListener('pointerup', e => { sheet.style.transition = ''; const dy = e.clientY - (y0 ?? e.clientY); y0 = null; if (dy > 90) closeSheet(); else sheet.style.transform = ''; });
+  g.addEventListener('pointercancel', () => { y0 = null; sheet.style.transition = ''; sheet.style.transform = ''; }); }
+/* Android back button: close overlays first, then return to Studio */
+window.astroBack = () => {
+  if ($('proc').classList.contains('on')) { cancel(); return true; }
+  if (sheet.classList.contains('on')) { closeSheet(); return true; }
+  if (S.tab !== 'studio') { go('studio'); return true; }
+  return false;
+};
+
+let tt; function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(() => t.className = 'toast', err ? 4500 : 2600); }
+
+/* ---------- engine ---------- */
+let worker, t0, timer;
+const STAGES = [/Reading|Calibrat|stack/i, /glow/i, /Balanc/i, /trail/i, /Denois|Prepar/i];
+function startWorker() {
+  S.ready = false; $('engine').className = 'pill'; $('engine').querySelector('span').textContent = 'Starting engine'; updateRun();
+  worker = new Worker('engine.js');
+  worker.onerror = e => { setEngine(false, 'Engine error'); toast('The image engine failed to start: ' + (e.message || 'unknown error'), true); };
+  worker.onmessage = e => { const m = e.data;
+    if (m.type === 'progress') { if (!S.ready) $('engine').querySelector('span').textContent = 'Loading ' + Math.round(m.frac * 100) + '%'; else progress(m.stage, m.frac); }
+    else if (m.type === 'ready') { S.ready = true; setEngine(true, 'On-device'); updateRun(); if (S.autorun) { S.autorun = false; run(); } }
+    else if (m.type === 'result') onResult(m);
+    else if (m.type === 'error') { endProc(); toast(m.message, true); }
+  };
+  worker.postMessage({ type: 'boot' });
+}
+function setEngine(ok, t) { $('engine').className = 'pill' + (ok ? ' ok' : ''); $('engine').querySelector('span').textContent = t; }
+function updateRun() { const b = $('run'); b.disabled = !S.ready || S.busy || !S.files.length; $('runTxt').textContent = !S.ready ? 'Preparing engine…' : !S.files.length ? 'Import an image' : S.files.length > 1 ? `Stack & enhance ${S.files.length} frames` : S.res && S.res.src === S.files ? 'Enhance again' : 'Enhance'; }
+function progress(stage, frac) {
+  $('stage').textContent = stage.replace(/ \(.*\)/, ''); const sub = stage.match(/\((.*)\)/); $('stageSub').textContent = sub ? sub[1] : 'Everything runs on this phone';
+  $('pct').textContent = Math.round(frac * 100) + '%'; $('ringFg').style.strokeDashoffset = 276.5 * (1 - frac);
+  const k = STAGES.findIndex(r => r.test(stage)); if (k >= 0) $('stages').querySelectorAll('i').forEach((x, i) => x.classList.toggle('on', i <= k));
+}
+function run() {
+  if (!S.ready) { S.autorun = true; return; }
+  if (S.busy || !S.files.length) return;
+  S.busy = true; updateRun(); buzz(15);
+  $('proc').classList.add('on'); progress('Starting', 0); t0 = performance.now();
+  clearInterval(timer); timer = setInterval(() => $('elapsed').textContent = Math.round((performance.now() - t0) / 1000) + ' s', 500);
+  const files = S.files.map(f => ({ name: f.name, buf: f.buf.slice(0) }));
+  const masters = {}; for (const k in S.masters) masters[k] = { name: S.masters[k].name, buf: S.masters[k].buf.slice(0) };
+  S.opts = { camera: S.set.camera, maxDim: +S.set.maxDim, removeBg: S.set.bg, removeTrails: S.set.trails, stretch: S.set.stretch, denoise: +S.set.denoise };
+  S.runFiles = S.files;
+  worker.postMessage({ type: 'process', files, masters, options: S.opts }, [...files.map(f => f.buf), ...Object.values(masters).map(f => f.buf)]);
+}
+function endProc() { S.busy = false; clearInterval(timer); $('proc').classList.remove('on'); updateRun(); }
+function cancel() { if (!S.busy) return; worker.terminate(); endProc(); toast('Processing cancelled'); startWorker(); }
+$('run').onclick = run; $('cancel').onclick = cancel;
+
+/* ---------- inputs ---------- */
+async function take(list) {
+  if (!list || !list.length) return;
+  try { S.files = await Promise.all([...list].map(async f => ({ name: f.name, buf: await f.arrayBuffer() }))); }
+  catch (e) { toast('Could not read that file', true); return; }
+  S.name = S.files.length > 1 ? `${S.files.length}-frame stack` : S.files[0].name; S.target = null;
+  document.querySelectorAll('.smp').forEach(x => x.classList.remove('on'));
+  renderFrames(); previewInput(); updateRun(); buzz(10);
+}
+$('inPhotos').onchange = e => { take(e.target.files); e.target.value = ''; };
+$('inFiles').onchange = e => { take(e.target.files); e.target.value = ''; };
+function renderFrames() {
+  $('frames').innerHTML = S.files.length > 1 || (S.files.length && !S.target) ? S.files.map((f, i) => `<span class="fr"><em>${esc(f.name)}</em><button data-i="${i}" aria-label="Remove ${esc(f.name)}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`).join('') : '';
+  const n = $('stackNote'); n.hidden = S.files.length < 2; n.textContent = `${S.files.length} frames will be aligned and sigma-clip stacked.`;
+}
+$('frames').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.files.splice(+b.dataset.i, 1); if (!S.files.length) { S.name = 'No image'; } else S.name = S.files.length > 1 ? `${S.files.length}-frame stack` : S.files[0].name; renderFrames(); previewInput(); updateRun(); };
+async function loadSample(btn, auto) {
+  document.querySelectorAll('.smp').forEach(x => x.classList.toggle('on', x === btn));
+  const r = await fetch(btn.dataset.src); S.files = [{ name: btn.dataset.src.split('/').pop(), buf: await r.arrayBuffer() }];
+  S.name = btn.dataset.name; S.target = btn.dataset.target; renderFrames(); previewInput(); updateRun();
+  if (!auto) { buzz(10); window.scrollTo(0, 0); $('s-studio').scrollTo({ top: 0, behavior: 'smooth' }); }
+}
+document.querySelectorAll('.smp').forEach(b => b.onclick = () => loadSample(b));
+
+/* ---------- hero ---------- */
+function drawHero(src) {
+  const c = $('heroCv'); if (!src) { c.width = c.height = 0; return; }
+  c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); $('heroEmpty').hidden = true;
+}
+async function previewInput() {
+  $('heroBadge').hidden = true; $('heroHold').hidden = true; $('heroGain').hidden = true; $('heroName').textContent = S.name;
+  const f = S.files[0]; if (!f) { drawHero(null); $('heroEmpty').hidden = false; $('heroEmpty').textContent = 'Import a photo or FITS frame to begin'; $('heroDims').textContent = ''; return; }
+  $('heroDims').textContent = S.files.length > 1 ? 'Ready to stack' : 'Ready to enhance';
+  try { const bmp = await createImageBitmap(new Blob([f.buf])); const c = document.createElement('canvas'); const s = Math.min(1, 1400 / Math.max(bmp.width, bmp.height)); c.width = bmp.width * s; c.height = bmp.height * s; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); drawHero(c); $('heroBadge').hidden = false; $('heroBadge').textContent = 'Original'; $('heroBadge').className = 'badge'; $('heroDims').textContent = `${bmp.width} × ${bmp.height}`; }
+  catch (e) { drawHero(null); $('heroEmpty').hidden = false; $('heroEmpty').textContent = /\.(fits?|fts)$/i.test(f.name) ? 'FITS frame loaded. Its preview appears after enhancing.' : 'Preview appears after enhancing'; }
+}
+{ const h = $('hero'); let holding = false;
+  const show = b => { if (!S.cv || S.res?.src !== S.files) return; holding = b; drawHero(b ? S.cv.before : S.cv.after); $('heroBadge').textContent = b ? 'Original' : 'Enhanced'; $('heroBadge').className = 'badge' + (b ? '' : ' after'); };
+  h.addEventListener('pointerdown', () => show(true)); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => h.addEventListener(t, () => holding && show(false)));
+  h.addEventListener('contextmenu', e => e.preventDefault()); }
+
+/* ---------- results ---------- */
+function toCanvas(f32, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'), id = ctx.createImageData(w, h), d = id.data;
+  for (let i = 0, j = 0; i < w * h; i++, j += 3) { d[i * 4] = f32[j] * 255 + .5; d[i * 4 + 1] = f32[j + 1] * 255 + .5; d[i * 4 + 2] = f32[j + 2] * 255 + .5; d[i * 4 + 3] = 255; }
+  ctx.putImageData(id, 0, 0); return c;
+}
+function onResult(m) {
+  const [w, h] = m.sizes.after, [bw, bh] = m.sizes.before;
+  const before = toCanvas(m.before, bw, bh), after = toCanvas(m.after, w, h), resid = toCanvas(m.resid, w, h);
+  { const g = resid.getContext('2d'), id = g.getImageData(0, 0, w, h), d = id.data; for (let i = 0; i < w * h; i++) if (m.trail[i]) { d[i * 4] = 255; d[i * 4 + 1] = d[i * 4 + 1] * .4 + 36; d[i * 4 + 2] = d[i * 4 + 2] * .4 + 82; } g.putImageData(id, 0, 0); }
+  let b2 = before; if (bw !== w || bh !== h) { b2 = document.createElement('canvas'); b2.width = w; b2.height = h; b2.getContext('2d').drawImage(before, 0, 0, w, h); }
+  S.res = Object.assign(m, { src: S.runFiles }); S.cv = { before: b2, after, resid, glow: toCanvas(m.bg, w, h) };
+  endProc(); buzz([20, 40, 20]);
+  drawHero(after); const r = m.report; $('heroBadge').hidden = false; $('heroBadge').textContent = 'Enhanced'; $('heroBadge').className = 'badge after'; $('heroHold').hidden = false;
+  $('heroDims').textContent = `${w} × ${h} · ${r.seconds.toFixed(1)} s`; const g = $('heroGain'); g.hidden = false; g.querySelector('b').textContent = `${r.snrAfter - r.snrBefore >= 0 ? '+' : ''}${(r.snrAfter - r.snrBefore).toFixed(1)}`;
+  renderReport(r); document.querySelectorAll('#tabs .dot').forEach(d => d.hidden = false); updateRun();
+  toast(r.trails ? `Done · ${r.trails} trail${r.trails > 1 ? 's' : ''} removed` : 'Done · hold the image to see the original');
+}
+
+/* ---------- compare ---------- */
+const CAPS = { slide: 'Drag the handle to compare.', side: 'Before uses a fair auto-stretch of the raw data.', loupe: 'Tap or drag on the overview to move the 4× loupe. No smoothing is applied.', resid: 'Pixel change from repair and denoising, magnified 6×. Star or nebula shapes here would be a warning sign.', glow: 'Estimated light pollution and gradients that were subtracted, normalised to full range.' };
+$('modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.mode = b.dataset.m; $('modes').querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b)); renderCompare(); buzz(6); };
+const clone = s => { const c = document.createElement('canvas'); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); return c; };
+function renderCompare() {
+  const body = $('cmpBody'), C = S.cv; $('cmpLegend').innerHTML = '';
+  if (!C) { body.innerHTML = `<div class="emptyc card"><svg class="i" viewBox="0 0 24 24" style="width:40px;height:40px;color:var(--acc)"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 3v18"/></svg><h3>Nothing to compare yet</h3><p>Enhance an image in the Studio and it appears here.</p><button class="ghost" data-go="studio">Go to Studio</button></div>`; $('cmpCap').textContent = ''; return; }
+  $('cmpCap').textContent = CAPS[S.mode]; body.innerHTML = '';
+  const v = document.createElement('div'); v.className = 'viewer'; body.append(v);
+  if (S.mode === 'slide') {
+    const a = clone(C.before), b = clone(C.after); b.id = 'vAfter'; const hd = document.createElement('div'); hd.id = 'vHandle'; hd.innerHTML = '<i><svg class="i" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i>';
+    v.append(a, b, hd); v.insertAdjacentHTML('beforeend', '<span class="vt l">Before</span><span class="vt r">After</span>');
+    let p = 0.5; const set = x => { p = Math.min(1, Math.max(0, x)); b.style.clipPath = `inset(0 0 0 ${p * 100}%)`; hd.style.left = p * 100 + '%'; }; set(0.5);
+    const mv = e => { const r = v.getBoundingClientRect(); set((e.clientX - r.left) / r.width); };
+    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); mv(e); }; v.onpointermove = e => v.hasPointerCapture(e.pointerId) && mv(e);
+    v.tabIndex = 0; v.setAttribute('role', 'slider'); v.setAttribute('aria-label', 'Comparison divider'); v.onkeydown = e => { if (e.key === 'ArrowLeft') set(p - .05); if (e.key === 'ArrowRight') set(p + .05); };
+  } else if (S.mode === 'side') {
+    v.style.touchAction = 'auto'; v.innerHTML = '<div class="pairv"></div>'; const pv = v.firstChild;
+    for (const [t, c] of [['Before', C.before], ['After', C.after]]) { const f = document.createElement('figure'); f.append(clone(c)); f.insertAdjacentHTML('beforeend', `<figcaption>${t}</figcaption>`); pv.append(f); }
+  } else if (S.mode === 'loupe') {
+    const ov = clone(C.after), box = document.createElement('div'); box.className = 'box'; v.append(ov, box);
+    const pv = document.createElement('div'); pv.className = 'pairv'; pv.style.marginTop = '10px'; pv.style.borderRadius = '20px'; pv.style.overflow = 'hidden';
+    const zb = document.createElement('canvas'), za = document.createElement('canvas'); zb.width = za.width = zb.height = za.height = 440;
+    for (const [t, c] of [['Before 4×', zb], ['After 4×', za]]) { const f = document.createElement('figure'); f.append(c); f.insertAdjacentHTML('beforeend', `<figcaption>${t}</figcaption>`); pv.append(f); }
+    body.append(pv);
+    const draw = () => { const W = C.after.width, H = C.after.height, n = Math.min(110, W, H);
+      const x = Math.round(Math.min(W - n, Math.max(0, S.loupe[0] * W - n / 2))), y = Math.round(Math.min(H - n, Math.max(0, S.loupe[1] * H - n / 2)));
+      for (const [cv, src] of [[zb, C.before], [za, C.after]]) { const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, x, y, n, n, 0, 0, 440, 440); }
+      Object.assign(box.style, { left: x / W * 100 + '%', top: y / H * 100 + '%', width: n / W * 100 + '%', height: n / H * 100 + '%' }); };
+    const mv = e => { const r = ov.getBoundingClientRect(); S.loupe = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; draw(); };
+    v.onpointerdown = e => { v.setPointerCapture(e.pointerId); mv(e); }; v.onpointermove = e => v.hasPointerCapture(e.pointerId) && mv(e); draw();
+  } else if (S.mode === 'resid') {
+    v.style.touchAction = 'auto'; v.append(clone(C.resid));
+    if (S.res.report.trails) $('cmpLegend').innerHTML = '<span><i style="background:#ff5c8a"></i>Repaired trail pixels</span><span><i style="background:#c9a36a"></i>Removed noise</span>';
+  } else { v.style.touchAction = 'auto'; v.append(clone(C.glow)); if (S.opts && !S.opts.removeBg) $('cmpCap').textContent = 'Sky-glow removal was switched off for this run.'; }
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+
+/* ---------- report ---------- */
+function parseCoord(ra, dec) {
+  if (ra == null || dec == null) return null; const nr = Number(ra), nd = Number(dec);
+  if (isFinite(nr) && isFinite(nd) && String(ra).trim() && String(dec).trim()) return [nr, nd];
+  const sx = s => { const p = String(s).trim().replace(/[hdms:°'"]/g, ' ').split(/\s+/).filter(Boolean).map(Number); if (!p.length || p.some(isNaN)) return null; return (String(s).trim()[0] === '-' ? -1 : 1) * (Math.abs(p[0]) + (p[1] || 0) / 60 + (p[2] || 0) / 3600); };
+  const a = sx(ra), d = sx(dec); return a == null || d == null ? null : [a * 15, d];
+}
+function renderRepEmpty() { $('repEmpty').innerHTML = S.res ? '' : `<div class="emptyc card"><svg class="i" viewBox="0 0 24 24" style="width:40px;height:40px;color:var(--acc)"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><h3>No report yet</h3><p>Measurements and safeguards for your image appear after enhancing.</p><button class="ghost" data-go="studio">Go to Studio</button></div>`; }
+renderRepEmpty();
+function renderReport(r) {
+  renderRepEmpty(); $('rep').hidden = false; const c = r.cal, gain = r.snrAfter - r.snrBefore, mx = Math.max(r.snrBefore, r.snrAfter, 1);
+  $('snrB').textContent = r.snrBefore.toFixed(1); $('snrA').textContent = r.snrAfter.toFixed(1);
+  const g = $('snrG'); g.textContent = (gain >= 0 ? '+' : '') + gain.toFixed(1); g.className = gain < 0 ? 'neg' : '';
+  $('barB').style.width = r.snrBefore / mx * 100 + '%'; $('barA').style.width = r.snrAfter / mx * 100 + '%'; $('barBv').textContent = r.snrBefore.toFixed(1); $('barAv').textContent = r.snrAfter.toFixed(1);
+  const T = [['#ff5c8a', '<path d="M4 20L20 4"/><circle cx="20" cy="4" r="1.5"/>', r.trails, r.trails === 1 ? 'Trail removed' : 'Trails removed'],
+    ['#ffd27a', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>', c.hot.toLocaleString(), 'Hot pixels repaired'],
+    ['#3fb8ff', '<path d="M3 17c3-6 6-9 9-9s6 3 9 9"/>', r.bg.gradient.toFixed(3), 'Sky glow removed'],
+    ['#62e6cc', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', c.ccAfter.toFixed(2), `Corner light${c.vignetting || c.flat ? ' · fixed' : ''}`]];
+  $('tiles').innerHTML = T.map(([col, ic, v, t]) => `<div class="tile card"><div class="ic" style="color:${col}"><svg class="i" viewBox="0 0 24 24">${ic}</svg></div><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('');
+  const gr = r.bg.gradient, pos = Math.min(0.97, Math.max(0.03, gr / 0.12));
+  $('bortleDot').style.left = pos * 100 + '%'; $('bortleTxt').textContent = gr > 0.08 ? 'Bortle 7–8 · urban' : gr > 0.03 ? 'Bortle 5–6 · suburban' : 'Bortle 3–4 · rural or dark';
+  const coord = parseCoord(r.ra, r.dec), target = coord ? `${coord[0].toFixed(5)} ${coord[1].toFixed(5)}` : (r.object || S.target);
+  const src = coord ? 'FITS header' : r.object ? 'FITS object name' : S.target ? 'sample' : null;
+  if (target) { $('skyTarget').value = target; updateSky(); $('skySrc').textContent = 'Filled from the ' + src; }
+  const rows = [['Image', `${r.object || (S.target ? S.target : S.name)} · ${r.frames} frame${r.frames > 1 ? 's' : ''}`], ['Camera', r.profile.replace('_', ' ') + (r.bayer ? ` · Bayer ${r.bayer}` : '')],
+    ['Calibration', c.mode === 'master_frames' ? `Masters: ${['dark', 'flat', 'bias'].filter(k => c[k]).join(', ') || 'none'}` : 'Blind self-calibration']];
+  if (c.skipped.length) rows.push(['Masters skipped', `${c.skipped.join(', ')} · need raw Bayer FITS of the same size`]);
+  if (c.stack) rows.push(['Stacking', `${c.stack.frames} frames · ${c.stack.rejectedPct.toFixed(1)}% samples clipped`], ['Alignment', c.stack.shifts.slice(1).map(s => s ? `${s[0].toFixed(1)}, ${s[1].toFixed(1)} px` : 'not aligned').join(' · ')]);
+  rows.push(['Vignetting', `${c.ccBefore.toFixed(3)} → ${c.ccAfter.toFixed(3)}`], ['Sky target', target ? `${target}` : 'Not in file'],
+    ['Output', `${r.size[0]} × ${r.size[1]} px${r.downscaledFrom ? ` (from ${r.downscaledFrom[0]} × ${r.downscaledFrom[1]})` : ''}`], ['Time on device', r.seconds.toFixed(1) + ' s'],
+    ['Safeguards', 'Star cores protected · no sky peaks amplified · trails gated by shape']);
+  $('details').innerHTML = rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  $('saveMsg').textContent = '';
+}
+
+/* ---------- saving ---------- */
+function tiff16(f32, w, h) {
+  const n = w * h * 3, nt = 10, io = 8, bo = io + 2 + nt * 12 + 4, doff = bo + 6, buf = new ArrayBuffer(doff + n * 2), dv = new DataView(buf);
+  dv.setUint16(0, 0x4949); dv.setUint16(2, 42, true); dv.setUint32(4, io, true); dv.setUint16(io, nt, true);
+  [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, bo], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, doff], [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, n * 2], [284, 3, 1, 1]].forEach(([t, ty, c, v], i) => { const o = io + 2 + i * 12; dv.setUint16(o, t, true); dv.setUint16(o + 2, ty, true); dv.setUint32(o + 4, c, true); ty === 3 && c === 1 ? dv.setUint16(o + 8, v, true) : dv.setUint32(o + 8, v, true); });
+  for (let i = 0; i < 3; i++) dv.setUint16(bo + i * 2, 16, true);
+  for (let i = 0; i < n; i++) dv.setUint16(doff + i * 2, Math.round(Math.min(1, Math.max(0, f32[i])) * 65535), true);
+  return new Blob([buf]);
+}
+const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
+let saver = null;
+if (window.AndroidBridge) saver = { save: async ({ filename, data }) => { const r = window.AndroidBridge.saveFile(filename, await b64(data), filename.endsWith('.png') ? 'image/png' : 'image/tiff'); if (r !== 'saved') throw { code: 'error', message: r }; return { status: 'saved' }; } };
+else (async () => { try { saver = await window.claude?.use?.('downloads'); } catch (e) { saver = null; } if (!saver) { $('savePng').disabled = $('saveTif').disabled = true; $('saveMsg').textContent = 'Saving is available in the Android app or when opened in Claude.'; } })();
+const base = () => (S.runFiles?.[0]?.name || 'astropure').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_');
+async function save(kind, btn) {
+  if (!S.res || !saver) return; btn.disabled = true; const [w, h] = S.res.sizes.after;
+  try { const data = kind === 'png' ? await new Promise(r => S.cv.after.toBlob(r, 'image/png')) : tiff16(S.res.after, w, h), filename = `${base()}_astropure${kind === 'png' ? '.png' : '_16bit.tif'}`;
+    await saver.save({ filename, data }); $('saveMsg').textContent = window.AndroidBridge ? `Saved to Downloads/AstroPure/${filename}` : 'Saved ' + filename; buzz(20); }
+  catch (e) { const m = e && e.code === 'declined' ? 'Save cancelled' : 'Could not save: ' + ((e && (e.message || e.code)) || 'error'); $('saveMsg').textContent = m; toast(m, true); }
+  finally { btn.disabled = false; }
+}
+$('savePng').onclick = e => save('png', e.currentTarget); $('saveTif').onclick = e => save('tif', e.currentTarget);
+
+/* ---------- explore ---------- */
+function updateSky() {
+  const q = new URLSearchParams({ target: $('skyTarget').value.trim() || 'M27', fov: S.set.fov, survey: S.set.survey }), u = 'https://aladin.cds.unistra.fr/AladinLite/?' + q;
+  $('skyGo').href = u; $('repSky').href = u;
+}
+$('skyTarget').addEventListener('input', updateSky); updateSky();
+$('steps').innerHTML = [['Calibrate', 'Masters on raw Bayer FITS; otherwise hot-pixel repair and a robust vignetting fit.'], ['Model sky glow', 'A cubic surface fitted to sky-only cells, then subtracted.'], ['Align and stack', 'Phase-correlation registration and a 2.5σ clipped mean.'], ['Gate trails', 'TrailSegNet proposals kept only if long and 4.5× elongated.'], ['Denoise', 'AstroN2NNet with zero drift, star masks and a peak guard.']]
+  .map(([t, d], i) => `<div class="step"><i>${i + 1}</i><div><b>${t}</b><span>${d}</span></div></div>`).join('');
+{ const gal = $('gal'), dots = $('galDots').children; gal.addEventListener('scroll', () => { const i = Math.round(gal.scrollLeft / (gal.firstElementChild.offsetWidth + 12)); [...dots].forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true }); }
+
+/* ---------- boot ---------- */
+window.claude?.hot?.snapshot?.(() => ({ set: S.set, tab: S.tab }));
+const start = d => { if (d && d.set) { Object.assign(S.set, d.set); syncControls(); } if (d && d.tab) go(d.tab); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(null);
+startWorker();
+loadSample(document.querySelector('.smp'), true).then(() => { S.autorun = true; if (S.ready) { S.autorun = false; run(); } });
+}
+</script>
+</body>
+</html>
